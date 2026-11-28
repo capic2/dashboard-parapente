@@ -209,6 +209,7 @@ export const FlightSchema = z
     pilote_video_file_exists: z.boolean().nullish(),
     pilote_video_filename: z.string().nullish(),
     gopro_camera_file_exists: z.boolean().nullish(),
+    has_osv: z.boolean().optional(),
     gopro_overlay_job_id: z.string().nullish(),
     gopro_overlay_status: z
       .enum([
