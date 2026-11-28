@@ -684,7 +684,7 @@ export function FlightDetails({
                 <FileUp className="h-4 w-4" aria-hidden="true" />
                 {gpxUploadLabel}
               </Button>
-              {hasGpx && hasGoproCameraVideo && (
+              {(hasGpx || flight.has_osv) && (
                 <FlightGpxEnrichmentAction flightId={flight.id} />
               )}
               {hasGpx && (

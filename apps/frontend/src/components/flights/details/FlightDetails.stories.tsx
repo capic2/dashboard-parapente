@@ -163,11 +163,11 @@ export const Default = meta.story({
 const enrichedGpxFlight: Flight = {
   ...fullFlight,
   id: 'flight-enriched-gpx',
-  gopro_camera_file_exists: true,
+  gopro_camera_file_exists: false,
 };
 
 export const EnrichedGpxWithCameraVideo = meta.story({
-  name: 'Enriched GPX with GoPro video',
+  name: 'Enriched GPX with OSV source',
   args: { flight: enrichedGpxFlight },
   beforeEach: ({ msw }) => {
     msw.use(
@@ -189,8 +189,49 @@ export const EnrichedGpxWithCameraVideo = meta.story({
   },
 });
 
+const zeppFallbackFlight: Flight = {
+  ...fullFlight,
+  id: 'flight-zepp-fallback',
+  gpx_file_path: null,
+  has_osv: true,
+};
+
+export const ZeppGpxFallback = meta.story({
+  name: 'OSV source with Zepp GPX fallback',
+  args: { flight: zeppFallbackFlight },
+  beforeEach: ({ msw }) => {
+    msw.use(
+      http.get('*/api/flights/flight-zepp-fallback/telemetry', () =>
+        HttpResponse.json({
+          points: [],
+          source: 'gpx',
+          has_osv: true,
+          enrichment_status: 'missing',
+          enrichment_progress: null,
+          enrichment_error: null,
+          start_time: '2026-03-18T10:00:00Z',
+          end_time: '2026-03-18T11:00:00Z',
+          duration_seconds: 3600,
+        })
+      ),
+      ...defaultHandlers
+    );
+  },
+});
+
+ZeppGpxFallback.test(
+  'offers enrichment when OSV exists without a registered GPX path',
+  async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole('button', {
+        name: i18n.t('flights.goproOverlayMergeGenerate'),
+      })
+    ).toBeVisible();
+  }
+);
+
 EnrichedGpxWithCameraVideo.test(
-  'shows GPX regeneration beside the GPX file controls',
+  'shows GPX regeneration for an OSV source without a registered camera video',
   async ({ canvas }) => {
     const regenerateButton = await canvas.findByRole('button', {
       name: i18n.t('flights.goproOverlayMergeRegenerate'),

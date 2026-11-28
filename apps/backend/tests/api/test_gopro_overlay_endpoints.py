@@ -1138,8 +1138,8 @@ def test_gpx_metadata_timestamp_reads_compressed_gpx(tmp_path: Path) -> None:
     )
 
 
-def test_flight_telemetry_includes_metadata_time_without_camera(
-    client: TestClient, db_session, sample_flight, tmp_path: Path
+def test_flight_telemetry_detects_osv_without_camera_video(
+    client: TestClient, db_session, sample_flight, tmp_path: Path, monkeypatch
 ) -> None:
     gpx_path = tmp_path / "track.gpx"
     gpx_path.write_text(
@@ -1151,12 +1151,136 @@ def test_flight_telemetry_includes_metadata_time_without_camera(
     )
     sample_flight.gpx_file_path = str(gpx_path)
     db_session.commit()
+    monkeypatch.setattr(config, "GOPRO_OVERLAY_PARAGLIDING_ROOT", str(tmp_path))
+    input_dir = routes._gopro_overlay_flight_directory(db_session, sample_flight, create=True)
+    (input_dir / "camera.osv").write_bytes(b"osv")
 
     response = client.get(f"{API_PREFIX}/flights/{sample_flight.id}/telemetry")
 
     assert response.status_code == 200
     assert response.json()["metadata_time"] == "2026-03-15T11:00:00Z"
-    assert response.json()["start_time"] == "2026-03-15T10:00:00Z"
+    assert response.json()["points"] == []
+    assert response.json()["has_osv"] is True
+    assert response.json()["enrichment_status"] == "missing"
+
+
+def test_flight_telemetry_uses_zepp_gpx_when_registered_source_is_missing(
+    client: TestClient, db_session, sample_flight, tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setattr(config, "GOPRO_OVERLAY_PARAGLIDING_ROOT", str(tmp_path))
+    input_dir = routes._gopro_overlay_flight_directory(db_session, sample_flight, create=True)
+    _write_usable_gpx(input_dir / "Zepp-flight.gpx")
+    (input_dir / "flight.osv").write_bytes(b"osv")
+    sample_flight.gpx_file_path = str(tmp_path / "missing-original.gpx")
+    db_session.commit()
+
+    response = client.get(f"{API_PREFIX}/flights/{sample_flight.id}/telemetry")
+
+    assert response.status_code == 200
+    assert response.json()["has_osv"] is True
+    assert response.json()["enrichment_status"] == "missing"
+    assert response.json()["points"] == []
+
+
+def test_flight_details_reports_osv_sources_without_camera_video(
+    client: TestClient, db_session, sample_flight, tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setattr(config, "GOPRO_OVERLAY_PARAGLIDING_ROOT", str(tmp_path))
+    input_dir = routes._gopro_overlay_flight_directory(db_session, sample_flight, create=True)
+    (input_dir / "flight.osv").write_bytes(b"osv")
+
+    response = client.get(f"{API_PREFIX}/flights/{sample_flight.id}")
+
+    assert response.status_code == 200
+    assert response.json()["has_osv"] is True
+    assert response.json()["gopro_camera_file_exists"] is False
+
+
+def test_flight_details_ignores_osv_discovery_filesystem_errors(
+    client: TestClient, sample_flight, monkeypatch
+) -> None:
+    def fail_osv_discovery(*_args, **_kwargs):
+        raise PermissionError("OSV directory is not readable")
+
+    monkeypatch.setattr(routes, "_matching_files_by_mtime", fail_osv_discovery)
+
+    response = client.get(f"{API_PREFIX}/flights/{sample_flight.id}")
+
+    assert response.status_code == 200
+    assert response.json()["has_osv"] is False
+
+
+def test_gpx_enrichment_merge_does_not_require_camera_video(
+    client: TestClient, db_session, sample_flight, tmp_path: Path, monkeypatch
+) -> None:
+    source_gpx_path = tmp_path / "flight-source.gpx"
+    source_gpx_path.write_text(
+        "<gpx><trk><trkseg>"
+        '<trkpt lat="45" lon="5"><time>2026-03-15T10:00:00Z</time></trkpt>'
+        "</trkseg></trk></gpx>"
+    )
+    sample_flight.gpx_file_path = str(source_gpx_path)
+    db_session.commit()
+    monkeypatch.setattr(config, "GOPRO_OVERLAY_PARAGLIDING_ROOT", str(tmp_path))
+    input_dir = routes._gopro_overlay_flight_directory(db_session, sample_flight, create=True)
+    osv_path = input_dir / "camera.osv"
+    osv_path.write_bytes(b"osv")
+    scheduled: list[tuple[tuple, dict]] = []
+    monkeypatch.setattr(routes, "_create_gpx_enrichment_operation", lambda *_args: "operation-1")
+    monkeypatch.setattr(
+        routes,
+        "_prepare_enriched_gpx_in_background",
+        lambda *args, **kwargs: scheduled.append((args, kwargs)),
+    )
+
+    response = client.post(f"{API_PREFIX}/flights/{sample_flight.id}/gopro-overlay/merge")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "pending"
+    assert scheduled[0][0] == ([osv_path], source_gpx_path, input_dir)
+    assert scheduled[0][1]["video_duration"] is None
+    assert scheduled[0][1]["first_gpx_at"] is None
+
+
+def test_gpx_enrichment_persists_zepp_fallback_for_telemetry(
+    client: TestClient,
+    db_session,
+    test_db,
+    sample_flight,
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(config, "GOPRO_OVERLAY_PARAGLIDING_ROOT", str(tmp_path))
+    input_dir = routes._gopro_overlay_flight_directory(db_session, sample_flight, create=True)
+    source_gpx_path = _write_usable_gpx(input_dir / "Zepp-flight.gpx")
+    (input_dir / "camera.osv").write_bytes(b"osv")
+    missing_source_path = tmp_path / "missing-original.gpx"
+    sample_flight.gpx_file_path = str(missing_source_path)
+    sample_flight.gpx_source_file_path = None
+    db_session.commit()
+    monkeypatch.setattr(routes, "SessionLocal", test_db)
+
+    def create_enriched_cache(*_args, **_kwargs):
+        enriched_path = input_dir / "merged-gopro-overlay.gpx"
+        _write_usable_gpx(enriched_path)
+        _write_enriched_gpx_metadata(enriched_path, source_gpx_path)
+        return enriched_path
+
+    monkeypatch.setattr(routes, "ensure_enriched_gpx", create_enriched_cache)
+
+    merge_response = client.post(f"{API_PREFIX}/flights/{sample_flight.id}/gopro-overlay/merge")
+
+    assert merge_response.status_code == 200
+    assert merge_response.json()["status"] == "pending"
+    db_session.refresh(sample_flight)
+    assert sample_flight.gpx_source_file_path == str(source_gpx_path)
+    assert sample_flight.gpx_file_path == str(input_dir / "merged-gopro-overlay.gpx")
+
+    telemetry_response = client.get(f"{API_PREFIX}/flights/{sample_flight.id}/telemetry")
+
+    assert telemetry_response.status_code == 200
+    assert telemetry_response.json()["enrichment_status"] == "ready"
+    assert telemetry_response.json()["points"]
 
 
 def test_gopro_overlay_job_access_status_accepts_job_token(client: TestClient):
@@ -1975,6 +2099,49 @@ def test_worker_merge_osv_files_with_gpx_uses_relative_sync_and_camera_duration(
     assert command[command.index("--sync") + 1] == "absolute"
     assert command[command.index("--video-duration") + 1] == "421.483"
     assert "--first-gpx-at" not in command
+
+
+def test_worker_merge_osv_files_with_gpx_uses_absolute_osv_timestamps_without_camera(
+    tmp_path,
+    monkeypatch,
+) -> None:
+    gopro_root = tmp_path / "gopro-overlay"
+    gopro_root.mkdir()
+    (gopro_root / "osv_merge.py").write_text("# merge")
+    input_dir = tmp_path / "20260315" / "01"
+    input_dir.mkdir(parents=True)
+    source_gpx = input_dir / "Zepp-track.gpx"
+    osv_path = input_dir / "flight.osv"
+    merged_gpx_path = input_dir / "merged-gopro-overlay.gpx"
+    source_gpx.write_text(
+        "<gpx><trk><trkseg>"
+        '<trkpt lat="45" lon="5"><time>2026-03-15T10:00:00Z</time></trkpt>'
+        "</trkseg></trk></gpx>"
+    )
+    osv_path.write_bytes(b"osv")
+    monkeypatch.setattr(config, "GOPRO_OVERLAY_ROOT", str(gopro_root))
+
+    with (
+        patch(
+            "gopro_overlay_export.subprocess.Popen",
+            side_effect=lambda command, **_: _successful_osv_merge_process(command),
+        ) as popen,
+        patch("gopro_overlay_export.select.select", return_value=([], [], [])),
+    ):
+        result = gopro_overlay_export._merge_osv_files_with_gpx(
+            [osv_path],
+            source_gpx,
+            input_dir,
+            video_duration=None,
+            first_gpx_at=None,
+        )
+
+    assert result == merged_gpx_path
+    command = popen.call_args.args[0]
+    assert command[command.index("--sync") + 1] == "absolute"
+    assert "--video-duration" not in command
+    assert "--first-gpx-at" not in command
+    assert command[-2:] == [str(source_gpx), str(merged_gpx_path)]
 
 
 def test_worker_merge_osv_files_with_gpx_keeps_source_gpx_when_video_starts_after_gpx(

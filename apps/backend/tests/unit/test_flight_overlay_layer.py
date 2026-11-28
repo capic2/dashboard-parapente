@@ -94,6 +94,9 @@ def test_flight_telemetry_returns_gpx_fallback_and_normalizes_missing_elevation(
     )
     flight = SimpleNamespace(id="flight-1", gpx_file_path=str(gpx_path))
     monkeypatch.setattr(
+        routes, "_gopro_overlay_flight_directory", lambda *_args, **_kwargs: tmp_path
+    )
+    monkeypatch.setattr(
         routes,
         "_flight_gopro_camera_path",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(
@@ -123,6 +126,9 @@ def test_flight_telemetry_does_not_wait_for_osv_merge_when_cache_is_missing(
     camera_path.touch()
     (tmp_path / "telemetry.OSV").touch()
     flight = SimpleNamespace(id="flight-1", gpx_file_path=str(gpx_path))
+    monkeypatch.setattr(
+        routes, "_gopro_overlay_flight_directory", lambda *_args, **_kwargs: tmp_path
+    )
     monkeypatch.setattr(routes, "_flight_gopro_camera_path", lambda *_args: camera_path)
     monkeypatch.setattr(routes, "enriched_gpx_path", lambda *_args: tmp_path / "missing.gpx")
     monkeypatch.setattr(
@@ -271,6 +277,9 @@ def test_flight_telemetry_keeps_enriched_gpx_on_absolute_timeline(
     camera_path.touch()
     (tmp_path / "telemetry.OSV").touch()
     flight = SimpleNamespace(id="flight-1", gpx_file_path=str(gpx_path))
+    monkeypatch.setattr(
+        routes, "_gopro_overlay_flight_directory", lambda *_args, **_kwargs: tmp_path
+    )
     monkeypatch.setattr(routes, "_flight_gopro_camera_path", lambda *_args: camera_path)
     monkeypatch.setattr(routes, "enriched_gpx_path", lambda *_args: cached_path)
 
@@ -305,6 +314,9 @@ def test_flight_telemetry_uses_source_when_camera_is_missing(
         id="flight-1",
         gpx_file_path=str(enriched_path),
         gpx_source_file_path=str(source_path),
+    )
+    monkeypatch.setattr(
+        routes, "_gopro_overlay_flight_directory", lambda *_args, **_kwargs: tmp_path
     )
 
     def camera_missing(*_args: object) -> Path:

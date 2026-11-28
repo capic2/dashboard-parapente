@@ -32,6 +32,38 @@ export const ReadyToRegenerate = meta.story({
   },
 });
 
+export const MissingEnrichment = meta.story({
+  name: 'Missing enrichment with OSV available',
+  beforeEach: ({ msw }) => {
+    msw.use(
+      http.get('*/api/flights/flight-gpx-action-story/telemetry', () =>
+        HttpResponse.json({
+          points: [],
+          source: 'gpx',
+          has_osv: true,
+          enrichment_status: 'missing',
+          enrichment_progress: null,
+          enrichment_error: null,
+          start_time: '2026-03-18T10:00:00Z',
+          end_time: '2026-03-18T11:00:00Z',
+          duration_seconds: 3600,
+        })
+      )
+    );
+  },
+});
+
+MissingEnrichment.test(
+  'allows starting enrichment without telemetry points or a camera',
+  async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole('button', {
+        name: i18n.t('flights.goproOverlayMergeGenerate'),
+      })
+    ).toBeVisible();
+  }
+);
+
 ReadyToRegenerate.test(
   'shows the action beside GPX file controls when OSV enrichment is ready',
   async ({ canvas }) => {
