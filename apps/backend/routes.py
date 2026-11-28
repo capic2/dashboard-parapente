@@ -449,6 +449,14 @@ def _flight_gopro_camera_file_exists(db: Session, flight: Flight) -> bool:
     return _directory_file_exists(camera_path)
 
 
+def _flight_has_osv_files(db: Session, flight: Flight) -> bool:
+    try:
+        input_dir = _gopro_overlay_flight_directory(db, flight, create=False)
+        return bool(_matching_files_by_mtime(input_dir, "*.osv"))
+    except (HTTPException, OSError):
+        return False
+
+
 def _flight_gopro_camera_path(db: Session, flight: Flight) -> Path:
     input_dir = _gopro_overlay_flight_directory(db, flight, create=False)
     camera_path = input_dir / "camera.mp4"
@@ -5710,6 +5718,7 @@ def get_flight(flight_id: str, db: Session = Depends(get_db)):
         "pilote_video_file_exists": pilote_video_exists,
         "pilote_video_filename": pilote_video.name if pilote_video_exists else None,
         "gopro_camera_file_exists": _flight_gopro_camera_file_exists(db, flight),
+        "has_osv": _flight_has_osv_files(db, flight),
         "gopro_overlay_job_id": flight.gopro_overlay_job_id,
         "gopro_overlay_status": gopro_overlay["status"],
         "gopro_overlay_progress": gopro_overlay["progress"],
@@ -5860,6 +5869,7 @@ async def update_flight(
             if flight.real_duration_minutes is not None
             else flight.duration_minutes
         )
+        response_flight["has_osv"] = _flight_has_osv_files(db, flight)
         return {
             "data": response_flight,
             "status": "success",
@@ -5929,37 +5939,54 @@ def get_flight_telemetry(flight_id: str, db: Session = Depends(get_db)) -> Fligh
     flight = db.query(Flight).filter(Flight.id == flight_id).first()
     if not flight:
         raise HTTPException(status_code=404, detail="Flight not found")
-    if not flight.gpx_file_path:
-        raise HTTPException(status_code=404, detail="No GPX file available for this flight")
-
     source_path = _flight_source_gpx_path(flight)
+    input_dir: Path | None = None
     if source_path is None or not source_path.is_file():
-        raise HTTPException(status_code=404, detail="GPX file not found on disk")
+        try:
+            input_dir = _gopro_overlay_flight_directory(db, flight, create=False)
+        except HTTPException as exc:
+            detail = (
+                "No GPX file available for this flight"
+                if not flight.gpx_file_path
+                else "GPX file not found on disk"
+            )
+            raise HTTPException(status_code=404, detail=detail) from exc
+        source_path = first_matching_file(input_dir, "Zepp*.gpx")
+        if source_path is None:
+            detail = (
+                "No GPX file available for this flight"
+                if not flight.gpx_file_path
+                else "GPX file not found on disk"
+            )
+            raise HTTPException(status_code=404, detail=detail)
 
     telemetry_path = source_path
     osv_paths: list[Path] = []
     enrichment_status = "ready"
     try:
-        camera_path = _flight_gopro_camera_path(db, flight)
-        osv_paths = _matching_files_by_mtime(camera_path.parent, "*.osv")
+        if input_dir is None:
+            input_dir = _gopro_overlay_flight_directory(db, flight, create=False)
+        osv_paths = _matching_files_by_mtime(input_dir, "*.osv")
         if osv_paths:
-            # OSV merging can take several minutes for a long camera recording.
+            # OSV merging can take several minutes for a long source recording.
             # The overlay preview endpoint prepares this cache asynchronously;
             # telemetry must remain responsive while that work is in progress.
-            cached_path = enriched_gpx_path(camera_path.parent)
-            enrichment_status = _enriched_gpx_status(camera_path.parent, source_path)
+            cached_path = enriched_gpx_path(input_dir)
+            enrichment_status = _enriched_gpx_status(input_dir, source_path)
             if enrichment_status == "ready":
                 telemetry_path = cached_path
             else:
                 telemetry_path = source_path
     except HTTPException:
-        # The GPX-only overlay remains usable when no GoPro camera is stored.
+        # OSV discovery uses the flight directory and does not require camera.mp4.
         pass
     except (OSError, ValueError) as exc:
         logger.warning("Unable to enrich telemetry for %s: %s", flight_id, exc)
 
     enrichment_progress = (
-        _read_enriched_gpx_progress(camera_path.parent, enrichment_status) if osv_paths else None
+        _read_enriched_gpx_progress(input_dir, enrichment_status)
+        if osv_paths and input_dir is not None
+        else None
     )
 
     # The remaining work is file parsing only. Do not keep the request's DB
@@ -9127,46 +9154,80 @@ def start_flight_gopro_overlay_merge(
     if not flight:
         raise HTTPException(status_code=404, detail="Flight not found")
 
-    camera_path, gpx_path = _flight_gopro_preview_inputs(db, flight)
-    source_gpx_path = gpx_path
-    osv_paths = _matching_files_by_mtime(camera_path.parent, "*.osv")
+    input_dir = _gopro_overlay_flight_directory(db, flight, create=False)
+    source_gpx_path = _flight_source_gpx_path(flight)
+    used_fallback_gpx = source_gpx_path is None or not source_gpx_path.is_file()
+    if used_fallback_gpx:
+        source_gpx_path = first_matching_file(input_dir, "Zepp*.gpx")
+    if source_gpx_path is None or not source_gpx_path.is_file():
+        raise HTTPException(status_code=404, detail="Flight GPX file not found")
+
+    osv_paths = _matching_files_by_mtime(input_dir, "*.osv")
     if not osv_paths:
         return GoproOverlayEnrichmentResponse(status="ready")
 
-    status = _enriched_gpx_status(camera_path.parent, source_gpx_path)
+    if used_fallback_gpx:
+        source_filter = (
+            Flight.gpx_source_file_path.is_(None)
+            if flight.gpx_source_file_path is None
+            else Flight.gpx_source_file_path == flight.gpx_source_file_path
+        )
+        result = db.execute(
+            update(Flight)
+            .where(
+                Flight.id == flight.id,
+                Flight.gpx_file_path == flight.gpx_file_path,
+                source_filter,
+            )
+            .values(gpx_source_file_path=str(source_gpx_path))
+        )
+        if result.rowcount != 1:
+            db.rollback()
+            raise HTTPException(
+                status_code=409,
+                detail="Flight GPX changed while enrichment was being prepared",
+            )
+        db.commit()
+
+    status = _enriched_gpx_status(input_dir, source_gpx_path)
     if status == "failed":
         # A failed forced regeneration can leave the previous valid cache in
         # place. The retry action must bypass that cache as well.
         force = True
-        _clear_enriched_gpx_error(camera_path.parent)
+        _clear_enriched_gpx_error(input_dir)
         status = "missing"
     if status == "ready" and not force:
         _persist_enriched_gpx_for_flight(
             flight_id,
             source_gpx_path,
-            enriched_gpx_path(camera_path.parent),
+            enriched_gpx_path(input_dir),
         )
         return GoproOverlayEnrichmentResponse(status="ready")
     if status == "pending":
         return GoproOverlayEnrichmentResponse(status="pending")
 
-    video_duration = probe_video_duration(camera_path)
-    gpx_start = first_gpx_timestamp(gpx_path)
-    video_start = resolve_gopro_video_start_time(camera_path, gpx_start)
-    if video_duration is None or gpx_start is None or video_start is None:
-        raise HTTPException(status_code=422, detail="Unable to prepare GPX/GoPro merge")
-    aligned_video_start = align_video_start_time_to_gpx(video_start, gpx_start)
-    if aligned_video_start is None:
-        raise HTTPException(status_code=422, detail="Unable to align camera video and GPX")
+    camera_path = input_dir / "camera.mp4"
+    video_duration = None
+    first_gpx_at = None
+    if _directory_file_exists(camera_path):
+        video_duration = probe_video_duration(camera_path)
+        gpx_start = first_gpx_timestamp(source_gpx_path)
+        video_start = resolve_gopro_video_start_time(camera_path, gpx_start)
+        if video_duration is None or gpx_start is None or video_start is None:
+            raise HTTPException(status_code=422, detail="Unable to prepare GPX/GoPro merge")
+        aligned_video_start = align_video_start_time_to_gpx(video_start, gpx_start)
+        if aligned_video_start is None:
+            raise HTTPException(status_code=422, detail="Unable to align camera video and GPX")
+        first_gpx_at = _first_gpx_at_for_camera_timeline(gpx_start, aligned_video_start, 0.0)
 
     operation_id = _create_gpx_enrichment_operation(db, user.id, flight.id)
     background_tasks.add_task(
         _prepare_enriched_gpx_in_background,
         osv_paths,
-        gpx_path,
-        camera_path.parent,
+        source_gpx_path,
+        input_dir,
         video_duration=video_duration,
-        first_gpx_at=_first_gpx_at_for_camera_timeline(gpx_start, aligned_video_start, 0.0),
+        first_gpx_at=first_gpx_at,
         force=force,
         flight_id=flight_id,
         operation_id=operation_id,
