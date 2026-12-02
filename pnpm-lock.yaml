@@ -235,7 +235,7 @@ catalogs:
       version: 19.3.0
     '@vitejs/plugin-react':
       specifier: ^6.0.0
-      version: 6.3.0
+      version: 6.3.1
     '@vitest/browser-playwright':
       specifier: 5.1.2
       version: 5.1.2
@@ -464,7 +464,7 @@ importers:
         version: 19.3.0(@types/react@19.3.3)
       '@vitejs/plugin-react':
         specifier: 'catalog:'
-        version: 6.3.0(vite@8.4.1(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.0))
+        version: 6.3.1(vite@8.4.1(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.0))
       '@vitest/browser-playwright':
         specifier: 'catalog:'
         version: 5.1.2(msw@3.0.8(@types/node@26.6.11)(graphql@16.14.2)(supports-color@7.2.0)(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.0)))(playwright@1.65.2)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.0))(vitest@5.1.2)
@@ -2618,6 +2618,9 @@ packages:
   '@rolldown/pluginutils@1.0.1':
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
 
+  '@rolldown/pluginutils@1.1.1':
+    resolution: {integrity: sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA==}
+
   '@rollup/pluginutils@4.2.1':
     resolution: {integrity: sha512-iKnFXr7NkdZAIHiIWE+BX5ULi/ucVFYWD6TbAV+rZctiRTY2PL6tsIKhoIOaoskiWAkgu+VsbXgUVDNLHf+InQ==}
     engines: {node: '>= 8.0.0'}
@@ -3103,8 +3106,8 @@ packages:
   '@types/ws@8.18.1':
     resolution: {integrity: sha512-ThVF6DCVhA8kUGy+aazFQ4kXQ7E1Ty7A3ypFOe0IcJV8O/M511G99AW24irKrW56Wt44yG9+ij8FaqoBGkuBXg==}
 
-  '@vitejs/plugin-react@6.3.0':
-    resolution: {integrity: sha512-H9E955aVvD2F4zNHCw4eIZbIfF6xKldlh7MNu+hSU7xwQzh65lI/N+CJWqmfhi0PEjDXIt/H7T7J/4wU63KJiw==}
+  '@vitejs/plugin-react@6.3.1':
+    resolution: {integrity: sha512-kYc/mQZ8hnpFXNJXdrbm6kUbLya+V+Q5o3V2j06tR+4lVSyY9Pgx0eBw+eYTVseNUiMY2hr/3PM/EHVOYNKuHw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
       '@rolldown/plugin-babel': ^0.1.7 || ^0.2.0 || ^0.3.0
@@ -7150,6 +7153,8 @@ snapshots:
 
   '@rolldown/pluginutils@1.0.1': {}
 
+  '@rolldown/pluginutils@1.1.1': {}
+
   '@rollup/pluginutils@4.2.1':
     dependencies:
       estree-walker: 2.0.2
@@ -7645,9 +7650,9 @@ snapshots:
     dependencies:
       '@types/node': 26.6.11
 
-  '@vitejs/plugin-react@6.3.0(vite@8.4.1(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.0))':
+  '@vitejs/plugin-react@6.3.1(vite@8.4.1(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.0))':
     dependencies:
-      '@rolldown/pluginutils': 1.0.1
+      '@rolldown/pluginutils': 1.1.1
       vite: 8.4.1(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.0)
 
   '@vitest/browser-playwright@5.1.2(msw@3.0.8(@types/node@26.6.11)(graphql@16.14.2)(supports-color@7.2.0)(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.0)))(playwright@1.65.2)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.0))(vitest@5.1.2)':
