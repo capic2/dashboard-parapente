@@ -166,7 +166,7 @@ catalogs:
   default:
     '@chromatic-com/storybook':
       specifier: ^5.1.1
-      version: 5.6.0
+      version: 5.6.1
     '@internationalized/date':
       specifier: ^3.7.0
       version: 3.12.4
@@ -410,7 +410,7 @@ importers:
     devDependencies:
       '@chromatic-com/storybook':
         specifier: 'catalog:'
-        version: 5.6.0(storybook@10.6.10(@types/react@19.3.3)(prettier@3.9.6)(react@19.3.1))
+        version: 5.6.1(storybook@10.6.10(@types/react@19.3.3)(prettier@3.9.6)(react@19.3.1))
       '@nx/playwright':
         specifier: 'catalog:'
         version: 24.1.0(@babel/traverse@7.29.8(supports-color@7.2.0))(@playwright/test@1.65.2)(@zkochan/js-yaml@0.0.7)(eslint@10.7.0(jiti@2.7.0)(supports-color@7.2.0))(nx@24.1.0(typescript@6.0.3))(supports-color@7.2.0)(typescript@6.0.3)
@@ -1172,11 +1172,11 @@ packages:
     resolution: {integrity: sha512-eyAGPYYL4v/WeLasmphRwxFcCl/qeTcRhncbBlOzMTSTLjgjZSea0IcEDCKC2ip/mHPeGe887X84xi1SV8mcEQ==}
     engines: {node: '>=22.17.0'}
 
-  '@chromatic-com/storybook@5.6.0':
-    resolution: {integrity: sha512-Z7YMtr9DVwegQeWcBeQaiK5dLcAvgpX53Qr/eGGYTyAEqTb1meUr5VQNq1wmst0Lj+gT6lQEco0PuFfUuf3jzA==}
-    engines: {node: '>=20.0.0', yarn: '>=1.22.18'}
+  '@chromatic-com/storybook@5.6.1':
+    resolution: {integrity: sha512-5MspKOlhebkAqpPLdqGm9SdOeg0icyv96mVq8CtjpqCqKmVV5o+WTxidcSyXcgN6UKSxYqEF2V8fDy9mUu1F7A==}
+    engines: {node: '>=20.0.0'}
     peerDependencies:
-      storybook: ^0.0.0-0 || ^10.1.0 || ^10.1.0-0 || ^10.2.0-0 || ^10.3.0-0 || ^10.4.0-0 || ^10.5.0-0 || ^10.6.0-0 || ^11.0.0-0
+      storybook: ^0.0.0-0 || ^10.1.0 || ^10.1.0-0 || ^10.2.0-0 || ^10.3.0-0 || ^10.4.0-0 || ^10.5.0-0 || ^10.6.0-0 || ^11.0.0-0 || ^11.1.0-0
 
   '@clack/core@1.4.3':
     resolution: {integrity: sha512-/kr3UWNtdJfxZtPgDqUOmG2pvwlmcLGheex5yiZKdwbzZJxhV+HMNR9QNmyY5cGwTNV6LrR7Jtp+KjhUAP1qBQ==}
@@ -6139,7 +6139,7 @@ snapshots:
       '@cesium/engine': 26.5.0
       nosleep.js: 0.12.0
 
-  '@chromatic-com/storybook@5.6.0(storybook@10.6.10(@types/react@19.3.3)(prettier@3.9.6)(react@19.3.1))':
+  '@chromatic-com/storybook@5.6.1(storybook@10.6.10(@types/react@19.3.3)(prettier@3.9.6)(react@19.3.1))':
     dependencies:
       '@neoconfetti/react': 1.0.0
       chromatic: 18.15.5
