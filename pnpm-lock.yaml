@@ -250,7 +250,7 @@ catalogs:
       version: 1.148.1
     chromatic:
       specifier: ^18.0.0
-      version: 18.17.0
+      version: 18.18.0
     date-fns:
       specifier: ^4.0.0
       version: 4.4.0
@@ -476,7 +476,7 @@ importers:
         version: 5.1.2(vitest@5.1.2)
       chromatic:
         specifier: 'catalog:'
-        version: 18.17.0
+        version: 18.18.0
       happy-dom:
         specifier: 'catalog:'
         version: 21.0.4
@@ -3362,8 +3362,8 @@ packages:
     resolution: {integrity: sha512-TQMmc3w+5AxjpL8iIiwebF73dRDF4fBIieAqGn9RGCWaEVwQ6Fb2cGe31Yns0RRIzii5goJ1Y7xbMwo1TxMplw==}
     engines: {node: '>= 20.19.0'}
 
-  chromatic@18.17.0:
-    resolution: {integrity: sha512-rmEHLyyloOhHXqBRb7Jg2rum8RUtLyR+9lcTek6o2q4y/pwU3ORlwaPUVXHVAwmCCUfvgc+IhrRm5NNMkn1swQ==}
+  chromatic@18.18.0:
+    resolution: {integrity: sha512-JeeOxJLOuEtK0yW+JZe+srbD3/pBfzXt+/XfrliYicpse2GK08tej8RckhIklGrRDFyS9sDv6wOpyBjS6elG/A==}
     engines: {node: '>=22.0.0'}
     hasBin: true
     peerDependencies:
@@ -3814,6 +3814,7 @@ packages:
   glob@13.0.6:
     resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   graceful-fs@4.2.11:
     resolution: {integrity: sha512-RbJ5/jmFcNNCcDV5o9eTnBLJ/HszWV0P73bc+Ff4nS/rJj+YaS6IGyiOL0VoBYX+l1Wrl3k63h/KrH+nhJ0XvQ==}
@@ -6018,7 +6019,7 @@ snapshots:
   '@chromatic-com/storybook@5.6.1(storybook@11.0.3(@types/react@19.3.3)(prettier@3.9.6)(react@19.3.1))':
     dependencies:
       '@neoconfetti/react': 1.0.0
-      chromatic: 18.17.0
+      chromatic: 18.18.0
       jsonfile: 6.2.1
       storybook: 11.0.3(@types/react@19.3.3)(prettier@3.9.6)(react@19.3.1)
       strip-ansi: 7.2.0
@@ -7802,7 +7803,7 @@ snapshots:
     dependencies:
       readdirp: 5.1.1
 
-  chromatic@18.17.0:
+  chromatic@18.18.0:
     dependencies:
       semver: 7.8.6
 
