@@ -46,7 +46,7 @@ catalog:
   '@vitest/ui': 5.1.2
   '@internationalized/date': ^3.7.0
   cesium: ^1.139.1
-  chromatic: ^18.0.0
+  chromatic: ^19.0.0
   date-fns: ^4.0.0
   happy-dom: ^21.0.0
   husky: ^9.1.7
