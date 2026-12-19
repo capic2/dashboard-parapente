@@ -250,7 +250,7 @@ catalogs:
       version: 1.148.1
     chromatic:
       specifier: ^19.0.0
-      version: 19.0.2
+      version: 19.0.3
     date-fns:
       specifier: ^4.0.0
       version: 4.4.0
@@ -476,7 +476,7 @@ importers:
         version: 5.1.2(vitest@5.1.2)
       chromatic:
         specifier: 'catalog:'
-        version: 19.0.2
+        version: 19.0.3
       happy-dom:
         specifier: 'catalog:'
         version: 21.0.4
@@ -3378,8 +3378,8 @@ packages:
       '@chromatic-com/vitest':
         optional: true
 
-  chromatic@19.0.2:
-    resolution: {integrity: sha512-YpojT1C8ZxKIQ/xRByyuHtc+Z6GmKGEIBQV+ryzgfJa7qhMQWecoElIGLQbPKeKfY/6Ray8v9BudY7EAnuho2Q==}
+  chromatic@19.0.3:
+    resolution: {integrity: sha512-PgMMOw6+FG4QVIF6XJ4Wz02SVOJa+su+e0nGlu7Ue0CFuE2GZHchqN1IsKjcpaOgReozVj/kcfN9RV7GlNopdQ==}
     engines: {node: '>=22.0.0'}
     hasBin: true
     peerDependencies:
@@ -7823,7 +7823,7 @@ snapshots:
     dependencies:
       semver: 7.8.6
 
-  chromatic@19.0.2:
+  chromatic@19.0.3:
     dependencies:
       semver: 7.8.6
 
