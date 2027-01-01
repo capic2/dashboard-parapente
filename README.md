@@ -34,8 +34,7 @@ Tableau de bord météo personnel pour sites de parapente avec agrégation multi
 
 ### Infrastructure
 
-- **Nx** 20.4 (monorepo intelligent)
-- **Nx Cloud** (distributed caching)
+- **Nx** 20.4 (monorepo intelligent, cache local)
 - Docker multi-stage builds
 - Docker Compose 3.9
 - SQLite (base légère)
