@@ -17,7 +17,7 @@ sqlalchemy==2.1.10
 # Data Validation & Settings
 # ============================================
 pydantic==2.14.4
-pydantic-settings==2.16.4
+pydantic-settings==2.17.0
 
 # ============================================
 # Configuration Management
