@@ -12,9 +12,11 @@ concurrency:
 
 permissions:
   contents: read
-  issues: write
-  pull-requests: write
-  actions: write
+  actions: read
+  pull-requests: read
+
+env:
+  NX_NO_CLOUD: true
 
 jobs:
   main:
@@ -23,7 +25,6 @@ jobs:
     timeout-minutes: 45
     env:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-      NX_NO_CLOUD: true
 
     steps:
       - name: 📥 Checkout
@@ -120,17 +121,8 @@ jobs:
 
       - name: 🔨 Run full validation for Mergify queue
         if: github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'merge queue:') && steps.application-changes.outputs.application_changes == 'true'
-        run: |
-          echo "::group::Full Nx validation for Mergify queue"
-          trap 'echo "::endgroup::"' EXIT
-          # Start Nx Cloud before the validation script's first Nx command.
-          pnpm dlx nx-cloud start-ci-run \
-            --distribute-on="3 linux-medium-python" \
-            --stop-agents-after="build,lint,type-check,test" \
-            --with-env-vars="TESTING,BACKEND_DATABASE_URL,BACKEND_WEATHERAPI_KEY,BACKEND_METEOBLUE_API_KEY,BACKEND_JWT_SECRET,VITE_CESIUM_ION_TOKEN"
-          bash .github/scripts/run-full-nx-validation.sh
+        run: bash .github/scripts/run-full-nx-validation.sh
         env:
-          NX_NO_CLOUD: 'false'
           TESTING: true
           BACKEND_DATABASE_URL: sqlite:///./test.db
           BACKEND_WEATHERAPI_KEY: test_key
@@ -151,23 +143,6 @@ jobs:
           if [[ "$affected_count" == "0" ]]; then
             echo "Nx found no affected projects; skipping application validation."
           fi
-
-      - name: 🚀 Start Nx Cloud agents for pull request validation
-        if: github.event_name == 'pull_request' && !startsWith(github.event.pull_request.title, 'merge queue:') && steps.application-changes.outputs.application_changes == 'true' && steps.affected-projects.outputs.count != '0' && !contains(github.event.pull_request.labels.*.name, 'skip-nx-cloud')
-        run: |
-          pnpm dlx nx-cloud start-ci-run \
-            --distribute-on="3 linux-medium-python" \
-            --stop-agents-after="build,lint,type-check,test" \
-            --with-env-vars="TESTING,BACKEND_DATABASE_URL,BACKEND_WEATHERAPI_KEY,BACKEND_METEOBLUE_API_KEY,BACKEND_JWT_SECRET,VITE_CESIUM_ION_TOKEN"
-          echo "NX_NO_CLOUD=false" >> "$GITHUB_ENV"
-        env:
-          NX_NO_CLOUD: 'false'
-          TESTING: true
-          BACKEND_DATABASE_URL: sqlite:///./test.db
-          BACKEND_WEATHERAPI_KEY: test_key
-          BACKEND_METEOBLUE_API_KEY: test_key
-          BACKEND_JWT_SECRET: ci-test-secret-not-for-production
-          VITE_CESIUM_ION_TOKEN: ${{ secrets.VITE_CESIUM_ION_TOKEN }}
 
       - name: 🔨 Run affected validation for pull requests and pushes
         if: (github.event_name != 'pull_request' || !startsWith(github.event.pull_request.title, 'merge queue:')) && steps.application-changes.outputs.application_changes == 'true' && steps.affected-projects.outputs.count != '0'
@@ -301,29 +276,20 @@ jobs:
           fi
           python -m playwright install chromium
 
-      # Configure NX Cloud for E2E: same logic as main job
-      - name: 🎛️ Configure NX Cloud execution
+      - name: 🔎 Check current automerge label
         run: |
-          LABELS=$(gh pr view ${{ github.event.pull_request.number }} --json labels --jq '.labels[].name' 2>/dev/null || echo "")
-          if echo "$LABELS" | grep -qx "automerge"; then
-            echo "IS_AUTOMERGE=true" >> $GITHUB_ENV
-            echo "NX_NO_CLOUD=true" >> $GITHUB_ENV
-            echo "Automerge: NX Cloud disabled for an uncached E2E validation"
-          elif echo "$LABELS" | grep -qx "skip-nx-cloud"; then
-            echo "IS_AUTOMERGE=false" >> $GITHUB_ENV
-            echo "NX_NO_CLOUD=true" >> $GITHUB_ENV
-            echo "NX Cloud DISABLED (skip-nx-cloud label)"
+          if ! LABELS=$(gh pr view ${{ github.event.pull_request.number }} --json labels --jq '.labels[].name'); then
+            echo "Could not read PR labels; disabling Nx cache for this E2E run."
+            echo "IS_AUTOMERGE=true" >> "$GITHUB_ENV"
+          elif echo "$LABELS" | grep -qx "automerge"; then
+            echo "IS_AUTOMERGE=true" >> "$GITHUB_ENV"
           else
-            echo "IS_AUTOMERGE=false" >> $GITHUB_ENV
-            echo "NX_NO_CLOUD=false" >> $GITHUB_ENV
-            echo "NX Cloud ENABLED"
+            echo "IS_AUTOMERGE=false" >> "$GITHUB_ENV"
           fi
         env:
           GH_TOKEN: ${{ github.token }}
 
       - name: 🧪 Run E2E tests
-        id: e2e
-        continue-on-error: true
         run: |
           set -o pipefail
           NX_ARGS=()
@@ -333,28 +299,6 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 pnpm exec nx e2e e2e --configuration=ci --skipInstall "${NX_ARGS[@]}" 2>&1 | tee /tmp/e2e.log
         env:
           DEBUG: pw:webserver
-          ENVIRONMENT: test
-          TESTING: false
-          BACKEND_WEATHERAPI_KEY: test_key
-          BACKEND_METEOBLUE_API_KEY: test_key
-          BACKEND_JWT_SECRET: ci-test-secret-not-for-production
-          VITE_CESIUM_ION_TOKEN: e2e-ci-placeholder-token
-
-      - name: 🔄 Retry E2E with local cache (if NX Cloud exhausted)
-        if: steps.e2e.outcome == 'failure'
-        run: |
-          if grep -qE "(Workspace is unable to be authorized|exceeding the FREE plan|Workspace is disabled)" /tmp/e2e.log; then
-            echo "NX Cloud credits exhausted - retrying with local cache"
-            gh api repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/labels \
-              -f "labels[]=nx-cloud-no-credit" -f "labels[]=skip-nx-cloud" || true
-            NX_NO_CLOUD=true PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 pnpm exec nx e2e e2e --configuration=ci --skipInstall
-          else
-            echo "E2E failed for non-NX-Cloud reason"
-            exit 1
-          fi
-        env:
-          DEBUG: pw:webserver
-          GH_TOKEN: ${{ github.token }}
           ENVIRONMENT: test
           TESTING: false
           BACKEND_WEATHERAPI_KEY: test_key
